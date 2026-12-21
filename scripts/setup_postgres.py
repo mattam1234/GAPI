@@ -10,6 +10,7 @@ import sys
 import os
 import json
 import getpass
+import secrets
 from pathlib import Path
 
 # PostgreSQL installation paths (Windows)
@@ -99,9 +100,10 @@ def main():
     print("PostgreSQL Configuration:")
     pg_password = getpass.getpass("Enter PostgreSQL 'postgres' superuser password: ")
     
-    gapi_password = getpass.getpass("Enter new GAPI database user password (or press Enter for 'gapi_password_secure'): ")
+    gapi_password = getpass.getpass("Enter new GAPI database user password (or press Enter to generate a random one): ")
     if not gapi_password:
-        gapi_password = "gapi_password_secure"
+        gapi_password = secrets.token_urlsafe(24)
+        print("   Generated a random password — see '.env' (POSTGRES_PASSWORD) after setup completes.")
     
     print("\n" + "=" * 70)
     print("Setting up PostgreSQL...")
