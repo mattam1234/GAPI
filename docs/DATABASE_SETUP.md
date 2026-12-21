@@ -51,7 +51,7 @@ pip install -r requirements.txt
    psql -U postgres
    
    # In psql shell, run:
-   CREATE USER gapi WITH PASSWORD 'gapi_password';
+   CREATE USER gapi WITH PASSWORD '<your-gapi-password>';
    CREATE DATABASE gapi_db OWNER gapi;
    GRANT ALL PRIVILEGES ON DATABASE gapi_db TO gapi;
    \q
@@ -60,10 +60,10 @@ pip install -r requirements.txt
 4. **Set environment variable** (optional, defaults to localhost)
    ```bash
    # Windows PowerShell
-   $env:DATABASE_URL = "postgresql://gapi:gapi_password@localhost:5432/gapi_db"
+   $env:DATABASE_URL = "postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db"
    
    # Linux/macOS bash
-   export DATABASE_URL="postgresql://gapi:gapi_password@localhost:5432/gapi_db"
+   export DATABASE_URL="postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db"
    ```
 
 #### Option B: Docker PostgreSQL

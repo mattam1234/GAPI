@@ -62,7 +62,7 @@ def main():
     # Extract host and port from DATABASE_URL
     # Format: postgresql://gapi:password@host:port/db
     try:
-        # postgresql://gapi:gapi_password@192.168.5.126:5432/gapi_db
+        # postgresql://gapi:gapi_password@<your-postgres-host>:5432/gapi_db
         parts = db_url.replace("postgresql://", "").split("@")
         if len(parts) != 2:
             print("❌ Invalid DATABASE_URL format in .env")

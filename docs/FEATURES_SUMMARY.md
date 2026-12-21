@@ -116,13 +116,13 @@
    ```bash
    # Create database and user
    psql -U postgres
-   CREATE USER gapi WITH PASSWORD 'gapi_password';
+   CREATE USER gapi WITH PASSWORD '<your-gapi-password>';
    CREATE DATABASE gapi_db OWNER gapi;
    ```
 
 3. **Set environment (optional):**
    ```bash
-   export DATABASE_URL="postgresql://gapi:gapi_password@localhost:5432/gapi_db"
+   export DATABASE_URL="postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db"
    ```
 
 4. **Run app:**
