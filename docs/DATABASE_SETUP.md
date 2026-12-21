@@ -72,7 +72,7 @@ pip install -r requirements.txt
 docker run -d \
   --name gapi-postgres \
   -e POSTGRES_USER=gapi \
-  -e POSTGRES_PASSWORD=gapi_password \
+  -e POSTGRES_PASSWORD=<your-gapi-password> \
   -e POSTGRES_DB=gapi_db \
   -p 5432:5432 \
   postgres:15
