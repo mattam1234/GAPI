@@ -109,7 +109,7 @@ Watch logs for: `Database connected to: postgresql://...`
 - **Port:** 5432
 - **Database:** gapi_db
 - **User:** gapi
-- **Password:** gapi_password_secure (change after setup!)
+- **Password:** <your-gapi-password> (change after setup!)
 
 ### Configuration Files
 - **.env**: `DATABASE_URL=postgresql://gapi:password@localhost:5432/gapi_db`
@@ -169,7 +169,7 @@ All scripts include:
 
 4. **Test connection manually:**
    ```powershell
-   $env:PGPASSWORD = "gapi_password_secure"
+   $env:PGPASSWORD = "<your-gapi-password>"
    & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U gapi -d gapi_db -c "SELECT 1;"
    ```
 
