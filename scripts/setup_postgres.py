@@ -103,8 +103,7 @@ def main():
     gapi_password = getpass.getpass("Enter new GAPI database user password (or press Enter to generate a random one): ")
     if not gapi_password:
         gapi_password = secrets.token_urlsafe(24)
-        print(f"   Generated random password: {gapi_password}")
-        print("   Save this somewhere safe — it will also be written to .env.")
+        print("   Generated a random password — see '.env' (POSTGRES_PASSWORD) after setup completes.")
     
     print("\n" + "=" * 70)
     print("Setting up PostgreSQL...")
