@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
 
+import database
 import gapi_gui
 from backend.main import app
 
@@ -265,6 +266,28 @@ class ChangePasswordTest(unittest.TestCase):
                                           'new_password': 'bbbbbb'})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()['message'], 'Password changed successfully')
+
+
+class VerifyPasswordNoPlaintextFallbackTest(unittest.TestCase):
+    """A legacy bare-hex hash must never authenticate as its own literal value."""
+
+    LEGACY_SHA256_HEX = 'a' * 64
+
+    def test_legacy_hash_is_not_a_working_password(self):
+        self.assertFalse(
+            database.verify_password(self.LEGACY_SHA256_HEX, self.LEGACY_SHA256_HEX))
+
+    def test_unrecognised_format_rejected_not_compared(self):
+        self.assertFalse(database.verify_password('secret', 'secret'))
+
+    def test_empty_stored_password_rejected(self):
+        self.assertFalse(database.verify_password('anything', ''))
+
+    def test_correct_password_against_real_hash_still_works(self):
+        stored = database.hash_password('correct horse battery staple')
+        self.assertTrue(
+            database.verify_password('correct horse battery staple', stored))
+        self.assertFalse(database.verify_password('wrong', stored))
 
 
 if __name__ == '__main__':
