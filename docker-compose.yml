@@ -49,7 +49,7 @@ services:
       STEAM_API_KEY:     ${STEAM_API_KEY:?Set STEAM_API_KEY in .env}
       STEAM_ID:          ${STEAM_ID:?Set STEAM_ID in .env}
       # Database
-      DATABASE_URL:      postgresql://${POSTGRES_USER:-gapi}:${POSTGRES_PASSWORD:-gapi}@gapi-db:5432/${POSTGRES_DB:-gapi}
+      DATABASE_URL:      postgresql://${POSTGRES_USER:-gapi}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@gapi-db:5432/${POSTGRES_DB:-gapi}
       # Redis
       REDIS_URL:         redis://gapi-redis:6379/0
       # Optional platform credentials
@@ -80,7 +80,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER:     ${POSTGRES_USER:-gapi}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gapi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB:       ${POSTGRES_DB:-gapi}
     volumes:
       - gapi-postgres:/var/lib/postgresql/data
