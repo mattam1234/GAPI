@@ -22,7 +22,7 @@ Follow these steps to get your GAPI application running with PostgreSQL instead 
 3. Download the latest installer (PostgreSQL 15 or newer)
 4. Run the installer:
    - Accept defaults
-   - **Remember your superuser password!** (e.g., `postgres_admin_2026`)
+   - **Remember your superuser password!** (a strong password of your choosing)
    - Port: 5432
    - Locale: Leave default
 5. PostgreSQL service starts automatically
@@ -110,7 +110,7 @@ Watch the logs for:
 
 ```dotenv
 # PostgreSQL database connection
-DATABASE_URL=postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db
+DATABASE_URL=postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db
 
 # Other settings...
 STEAM_API_KEY=...
@@ -122,7 +122,7 @@ SECRET_KEY=...
 
 ```json
 {
-  "database_url": "postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db",
+  "database_url": "postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db",
   "steam_api_key": "...",
   ...
 }
@@ -142,19 +142,19 @@ Open pgAdmin (included with PostgreSQL):
 - Search for "pgAdmin" in Windows Start Menu
 - Server: localhost
 - User: gapi
-- Password: gapi_password_secure
+- Password: <your-gapi-password>
 - Database: gapi_db
 
 ### Backup Database
 ```powershell
 # In PowerShell
-$env:PGPASSWORD = "gapi_password_secure"
+$env:PGPASSWORD = "<your-gapi-password>"
 & "C:\Program Files\PostgreSQL\15\bin\pg_dump.exe" -U gapi -h localhost gapi_db > backup_$(Get-Date -f 'yyyyMMdd').sql
 ```
 
 ### Restore Backup
 ```powershell
-$env:PGPASSWORD = "gapi_password_secure"
+$env:PGPASSWORD = "<your-gapi-password>"
 & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U gapi -h localhost gapi_db < backup_20260303.sql
 ```
 
@@ -216,7 +216,7 @@ These tables are automatically created:
 If you used the default password during setup, change it:
 
 ```powershell
-$env:PGPASSWORD = "gapi_password_secure"
+$env:PGPASSWORD = "<your-gapi-password>"
 & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U gapi -h localhost gapi_db
 ```
 
