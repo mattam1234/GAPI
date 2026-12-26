@@ -961,12 +961,20 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored_password: str) -> bool:
-    """Verify a password against a stored hash."""
+    """Verify a password against a stored hash.
+
+    Never falls back to a plaintext compare: an unrecognised stored format
+    (including a legacy bare SHA-256 hash) is rejected outright rather than
+    treated as the password itself. A legacy row needs an explicit reset via
+    scripts/reset_password.py before its owner can log in again.
+    """
     if not stored_password:
         return False
     if stored_password.startswith(('pbkdf2:', 'scrypt:')) or stored_password.count(':') >= 2:
         return check_password_hash(stored_password, password)
-    return stored_password == password
+    if _is_legacy_password_hash(stored_password):
+        logger.warning("Rejecting login against legacy unsalted password hash; account needs scripts/reset_password.py")
+    return False
 
 
 def refresh_discord_location_cache(db, guild_payloads: List[Dict]) -> bool:
