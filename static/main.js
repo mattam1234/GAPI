@@ -6,6 +6,11 @@
             try { console.error('Unhandled promise rejection:', ev.reason); } catch(e){}
         });
 
+        // Wrap a polling callback so it does nothing while the browser tab is hidden.
+        function whenVisible(fn) {
+            return function () { if (!document.hidden) fn(); };
+        }
+
         // CSRF disabled - safeFetch is now just an alias for fetch with credentials
         window.safeFetch = function(url, options = {}) {
             options.credentials = options.credentials || 'same-origin';
@@ -9389,7 +9394,7 @@ Event ID: ${result.discord_event_id}`);
         function startSessionsPolling() {
             if (sessionsPollInterval) return;
             sessionsPollInterval = setInterval(() => {
-                if (document.getElementById('sessions-tab')?.classList.contains('active')) {
+                if (!document.hidden && document.getElementById('sessions-tab')?.classList.contains('active')) {
                     loadLiveSessions();
                     if (activeLiveSessionId) {
                         openLiveSession(activeLiveSessionId);
@@ -9411,11 +9416,11 @@ Event ID: ${result.discord_event_id}`);
 
         function startChatPolling() {
             if (chatPollInterval) return;
-            chatPollInterval = setInterval(() => loadChatMessages(true), 5000);
+            chatPollInterval = setInterval(whenVisible(() => loadChatMessages(true)), 5000);
             if (onlineUsersPollInterval) return;
-            onlineUsersPollInterval = setInterval(() => loadOnlineUsers(), 6000);
+            onlineUsersPollInterval = setInterval(whenVisible(() => loadOnlineUsers()), 6000);
             if (typingPollInterval) return;
-            typingPollInterval = setInterval(() => loadTypingUsers(), 2000);
+            typingPollInterval = setInterval(whenVisible(() => loadTypingUsers()), 2000);
         }
         function stopChatPolling() {
             if (chatPollInterval) { clearInterval(chatPollInterval); chatPollInterval = null; }
@@ -9713,7 +9718,7 @@ Event ID: ${result.discord_event_id}`);
         };
 
         // Poll notifications badge every 30s
-        setInterval(pollNotifications, 30000);
+        setInterval(whenVisible(pollNotifications), 30000);
         pollNotifications();
 
         // Show admin notification sender and admin tab for admins
