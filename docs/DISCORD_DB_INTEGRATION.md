@@ -38,7 +38,7 @@ Discord Bot → PostgreSQL Database
 
 ## Current State
 
-**Database**: PostgreSQL at `192.168.5.126:5432`
+**Database**: PostgreSQL at `<your-postgres-host>:5432`
 **Table**: `users`
 **New Column**: `discord_id` (VARCHAR(50), indexed)
 

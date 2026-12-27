@@ -22,7 +22,7 @@ This guide walks you through setting up a PostgreSQL database for GAPI instead o
      - **Installation Directory**: Keep default (`C:\Program Files\PostgreSQL\15`)
      - **Select Components**: Keep all selected
      - **Data Directory**: Keep default
-     - **Superuser Password**: Set a strong password (e.g., `postgres_admin_2026`)
+     - **Superuser Password**: Set a strong password (a strong password of your choosing)
      - **Port**: Keep default (`5432`)
      - **Locale**: Select your language
 
@@ -46,7 +46,7 @@ Open **PowerShell** as Administrator and run:
 
 ```powershell
 # Connect to PostgreSQL (replace 'password' with your superuser password)
-$env:PGPASSWORD = "postgres_admin_2026"
+$env:PGPASSWORD = "<your-postgres-superuser-password>"
 & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U postgres -h localhost
 
 # You should see: postgres=#
@@ -56,7 +56,7 @@ Then run these SQL commands in psql:
 
 ```sql
 -- Create GAPI user
-CREATE USER gapi WITH PASSWORD 'gapi_password_secure';
+CREATE USER gapi WITH PASSWORD '<your-gapi-password>';
 
 -- Create GAPI database
 CREATE DATABASE gapi_db OWNER gapi;
@@ -92,7 +92,7 @@ Edit your `.env` file:
 
 ```dotenv
 # Change from SQLite to PostgreSQL
-DATABASE_URL=postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db
+DATABASE_URL=postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db
 
 # Keep your other settings...
 STEAM_API_KEY=...
@@ -104,7 +104,7 @@ Or edit `config.json`:
 
 ```json
 {
-  "database_url": "postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db",
+  "database_url": "postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db",
   "steam_api_key": "...",
   ...
 }
@@ -130,7 +130,7 @@ Test the connection:
 
 ```powershell
 # From PowerShell
-$env:PGPASSWORD = "gapi_password_secure"
+$env:PGPASSWORD = "<your-gapi-password>"
 & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U gapi -h localhost -d gapi_db -c "SELECT version();"
 ```
 
@@ -215,14 +215,14 @@ Get-Content "C:\Program Files\PostgreSQL\15\data\log\postgresql-*.log" -Tail 50
 ### Backup Database
 
 ```powershell
-$env:PGPASSWORD = "gapi_password_secure"
+$env:PGPASSWORD = "<your-gapi-password>"
 & "C:\Program Files\PostgreSQL\15\bin\pg_dump.exe" -U gapi -h localhost gapi_db > gapi_backup.sql
 ```
 
 ### Restore Database
 
 ```powershell
-$env:PGPASSWORD = "gapi_password_secure"
+$env:PGPASSWORD = "<your-gapi-password>"
 & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U gapi -h localhost gapi_db < gapi_backup.sql
 ```
 
@@ -236,7 +236,7 @@ $env:PGPASSWORD = "gapi_password_secure"
    - Host: `localhost`
    - Port: `5432`
    - Username: `gapi`
-   - Password: `gapi_password_secure`
+   - Password: `<your-gapi-password>`
 5. Click "Save"
 
 ## Database Schema
@@ -266,7 +266,7 @@ All tables are created automatically by SQLAlchemy on first run.
 
 ## Security Notes
 
-- Change the default password: `gapi_password_secure`
+- Change the default password: `<your-gapi-password>`
 - Use strong passwords in production
 - Enable PostgreSQL SSL for remote connections
 - Regularly backup your database

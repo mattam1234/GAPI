@@ -10,6 +10,8 @@ The GET is Steam-API backed (503 when Steam is unconfigured). The add/remove/
 follow routes are the legacy placeholders (not yet persisted); behaviour is
 preserved verbatim.
 """
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends
@@ -24,6 +26,30 @@ router = APIRouter(prefix="/api/friends", tags=["friends"])
 
 def _err(status_code, message):
     return JSONResponse(status_code=status_code, content={"error": message})
+
+
+# Steam has no batch endpoint for recently played games, so the friends list
+# fetches them in parallel and keeps each friend's result for a few minutes.
+# shortcut: per-process dict, never pruned; fine at friend-list scale, use a TTL/LRU cache if it grows.
+_RECENT_CACHE: dict = {}  # steamid -> (fetched_at, games)
+_RECENT_TTL = 300
+_RECENT_WORKERS = 8
+
+
+def _recently_played(steam_client, fid: str) -> list:
+    hit = _RECENT_CACHE.get(fid)
+    if hit and time.time() - hit[0] < _RECENT_TTL:
+        return hit[1]
+    try:
+        games = [
+            {"appid": gm["appid"], "name": gm.get("name", ""),
+             "playtime_2weeks": gm.get("playtime_2weeks", 0),
+             "playtime_forever": gm.get("playtime_forever", 0)}
+            for gm in steam_client.get_recently_played(fid, count=5)]
+    except Exception:
+        return []
+    _RECENT_CACHE[fid] = (time.time(), games)
+    return games
 
 
 @router.get("")
@@ -46,9 +72,11 @@ def get_friends(username: str = Depends(require_login)):
     friend_ids = [f["steamid"] for f in friends_raw]
     summaries = steam_client.get_player_summaries(friend_ids)
     summary_map = {s["steamid"]: s for s in summaries}
+    with ThreadPoolExecutor(max_workers=_RECENT_WORKERS) as pool:
+        recent_list = list(pool.map(lambda fid: _recently_played(steam_client, fid), friend_ids))
 
     result = []
-    for fid in friend_ids:
+    for fid, recent in zip(friend_ids, recent_list):
         summary = summary_map.get(fid, {})
         entry = {
             "steamid": fid,
@@ -60,15 +88,7 @@ def get_friends(username: str = Depends(require_login)):
             entry["current_game"] = summary["gameextrainfo"]
         if summary.get("gameid"):
             entry["current_gameid"] = summary["gameid"]
-        try:
-            recent = steam_client.get_recently_played(fid, count=5)
-            entry["recently_played"] = [
-                {"appid": gm["appid"], "name": gm.get("name", ""),
-                 "playtime_2weeks": gm.get("playtime_2weeks", 0),
-                 "playtime_forever": gm.get("playtime_forever", 0)}
-                for gm in recent]
-        except Exception:
-            entry["recently_played"] = []
+        entry["recently_played"] = recent
         result.append(entry)
 
     def _sort_key(f):

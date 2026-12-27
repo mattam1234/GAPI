@@ -230,7 +230,7 @@ switchTab()             // Updated with new tabs
 
 ### Database URL
 ```
-postgresql://gapi:gapi_password@localhost:5432/gapi_db
+postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db
 ```
 
 ---

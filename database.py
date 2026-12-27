@@ -9,7 +9,7 @@ import json
 import hashlib
 from string import Template
 from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, Table, Float, UniqueConstraint, Index
-from sqlalchemy.orm import sessionmaker, relationship, declarative_base
+from sqlalchemy.orm import sessionmaker, relationship, declarative_base, selectinload
 from datetime import datetime, timedelta, timezone
 import logging
 from typing import Any, Dict, List, Optional
@@ -177,7 +177,7 @@ class FavoriteGame(Base):
     __tablename__ = "favorite_games"
 
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     app_id = Column(String(50), index=True)
     platform = Column(String(50), default='steam')
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -190,7 +190,7 @@ class IgnoredGame(Base):
     __tablename__ = "ignored_games"
     
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     app_id = Column(String(50), index=True)  # Steam app ID
     game_name = Column(String(500))
     reason = Column(String(500), nullable=True)  # e.g., "Already played", "Not interested"
@@ -219,6 +219,10 @@ class Achievement(Base):
     
     # Relationships
     user = relationship("User", back_populates="achievements")
+
+    __table_args__ = (
+        Index('ix_achievements_user_id_app_id', 'user_id', 'app_id'),
+    )
 
 
 class AchievementHunt(Base):
@@ -273,7 +277,7 @@ class ChallengeParticipant(Base):
 
     id = Column(Integer, primary_key=True)
     challenge_id = Column(Integer, ForeignKey("achievement_challenges.id"), index=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     unlocked_count = Column(Integer, default=0)
     completed = Column(Boolean, default=False)
     joined_at = Column(DateTime, default=datetime.utcnow)
@@ -289,7 +293,7 @@ class GameLibraryCache(Base):
     __tablename__ = "game_library_cache"
     
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     app_id = Column(String(50), index=True)
     game_name = Column(String(500))
     platform = Column(String(50))  # 'steam', 'epic', 'gog'
@@ -340,7 +344,7 @@ class UserFriendship(Base):
 
     id = Column(Integer, primary_key=True)
     requester_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    addressee_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    addressee_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     # status: 'pending' | 'accepted' | 'declined'
     status = Column(String(20), default='pending', nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -369,6 +373,10 @@ class Notification(Base):
 
     user = relationship("User", foreign_keys=[user_id])
 
+    __table_args__ = (
+        Index('ix_notifications_user_id_created_at', 'user_id', 'created_at'),
+    )
+
 
 class ChatMessage(Base):
     """In-app chat messages between users."""
@@ -389,6 +397,10 @@ class ChatMessage(Base):
     sender = relationship("User", foreign_keys=[sender_id])
     recipient = relationship("User", foreign_keys=[recipient_id])
     reply_to = relationship("ChatMessage", remote_side=[id], foreign_keys=[reply_to_id])
+
+    __table_args__ = (
+        Index('ix_chat_messages_room_created_at', 'room', 'created_at'),
+    )
 
 
 class ChatMessageReaction(Base):
@@ -961,12 +973,20 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored_password: str) -> bool:
-    """Verify a password against a stored hash."""
+    """Verify a password against a stored hash.
+
+    Never falls back to a plaintext compare: an unrecognised stored format
+    (including a legacy bare SHA-256 hash) is rejected outright rather than
+    treated as the password itself. A legacy row needs an explicit reset via
+    scripts/reset_password.py before its owner can log in again.
+    """
     if not stored_password:
         return False
     if stored_password.startswith(('pbkdf2:', 'scrypt:')) or stored_password.count(':') >= 2:
         return check_password_hash(stored_password, password)
-    return stored_password == password
+    if _is_legacy_password_hash(stored_password):
+        logger.warning("Rejecting login against legacy unsalted password hash; account needs scripts/reset_password.py")
+    return False
 
 
 def refresh_discord_location_cache(db, guild_payloads: List[Dict]) -> bool:
@@ -2176,11 +2196,13 @@ def get_dm_conversations(db, username: str) -> list:
             .order_by(DirectMessage.created_at.desc())
             .all()
         )
+        other_ids = {m.recipient_id if m.sender_id == user.id else m.sender_id for m in rows}
+        others = {u.id: u for u in db.query(User).filter(User.id.in_(other_ids)).all()} if other_ids else {}
         seen: dict = {}
         for m in rows:
             other_id = m.recipient_id if m.sender_id == user.id else m.sender_id
             if other_id not in seen:
-                other_user = db.query(User).filter(User.id == other_id).first()
+                other_user = others.get(other_id)
                 seen[other_id] = {
                     'username': other_user.username if other_user else str(other_id),
                     'last_message': m.message[:80],
@@ -2269,7 +2291,10 @@ def get_chat_messages(db, room: str = 'general', limit: int = 50, since_id: int 
     if not db:
         return []
     try:
-        q = db.query(ChatMessage).filter(ChatMessage.room == room, ChatMessage.deleted_at.is_(None))
+        q = db.query(ChatMessage).options(
+            selectinload(ChatMessage.sender),
+            selectinload(ChatMessage.reply_to).selectinload(ChatMessage.sender),
+        ).filter(ChatMessage.room == room, ChatMessage.deleted_at.is_(None))
         if since_id:
             q = q.filter(ChatMessage.id > since_id)
         if before_id:
@@ -2278,6 +2303,16 @@ def get_chat_messages(db, room: str = 'general', limit: int = 50, since_id: int 
         # Reverse if we fetched older messages (they come in desc order)
         if before_id:
             msgs = list(reversed(msgs))
+        # One reactions query for the whole page instead of one per message.
+        reactions_by_msg = {}
+        if msgs:
+            reactions = db.query(ChatMessageReaction).options(
+                selectinload(ChatMessageReaction.user)
+            ).filter(
+                ChatMessageReaction.message_id.in_([m.id for m in msgs])
+            ).order_by(ChatMessageReaction.created_at.asc()).all()
+            for r in reactions:
+                reactions_by_msg.setdefault(r.message_id, []).append(r)
         result = []
         for m in msgs:
             item = {
@@ -2306,7 +2341,7 @@ def get_chat_messages(db, room: str = 'general', limit: int = 50, since_id: int 
                 item['reply_to_id'] = None
             
             # Get reactions for this message
-            item['reactions'] = get_message_reactions(db, m.id)
+            item['reactions'] = _group_reactions(reactions_by_msg.get(m.id, []))
             
             result.append(item)
         return result
@@ -2325,20 +2360,21 @@ def get_message_reactions(db, message_id: int) -> dict:
         reactions = db.query(ChatMessageReaction).filter(
             ChatMessageReaction.message_id == message_id
         ).order_by(ChatMessageReaction.created_at.asc()).all()
-        
-        grouped = {}
-        for r in reactions:
-            emoji = r.emoji
-            if emoji not in grouped:
-                grouped[emoji] = []
-            grouped[emoji].append({
-                'username': r.user.username if r.user else 'unknown',
-                'created_at': r.created_at.isoformat() if r.created_at else None,
-            })
-        return grouped
+        return _group_reactions(reactions)
     except Exception as e:
         logger.error(f"Error getting message reactions: {e}")
         return {}
+
+
+def _group_reactions(reactions) -> dict:
+    """Group ChatMessageReaction rows by emoji (input sorted by created_at)."""
+    grouped = {}
+    for r in reactions:
+        grouped.setdefault(r.emoji, []).append({
+            'username': r.user.username if r.user else 'unknown',
+            'created_at': r.created_at.isoformat() if r.created_at else None,
+        })
+    return grouped
 
 
 def add_message_reaction(db, message_id: int, username: str, emoji: str) -> bool:
@@ -2994,11 +3030,13 @@ def get_app_friends(db, username: str) -> dict:
         rows = db.query(UserFriendship).filter(
             (UserFriendship.requester_id == user.id) | (UserFriendship.addressee_id == user.id)
         ).all()
+        other_ids = {r.addressee_id if r.requester_id == user.id else r.requester_id for r in rows}
+        others = {u.id: u for u in db.query(User).filter(User.id.in_(other_ids)).all()} if other_ids else {}
 
         for row in rows:
             is_requester = row.requester_id == user.id
             other_id = row.addressee_id if is_requester else row.requester_id
-            other = db.query(User).filter(User.id == other_id).first()
+            other = others.get(other_id)
             if not other:
                 continue
             entry = {
@@ -3211,6 +3249,13 @@ def sync_steam_achievements(
         added = updated = 0
         import datetime as _dt
 
+        # One query for the game's existing rows instead of one per achievement.
+        existing_by_id = {}
+        for row in db.query(Achievement).filter(
+            Achievement.user_id == user.id, Achievement.app_id == app_id_str
+        ).all():
+            existing_by_id.setdefault(row.achievement_id, row)
+
         for ach in player_achievements:
             api_name = ach.get('apiname', '').strip()
             if not api_name:
@@ -3228,15 +3273,7 @@ def sync_steam_achievements(
             disp_name = meta.get('name', api_name)
             description = meta.get('description', '')
 
-            existing = (
-                db.query(Achievement)
-                .filter(
-                    Achievement.user_id == user.id,
-                    Achievement.app_id == app_id_str,
-                    Achievement.achievement_id == api_name,
-                )
-                .first()
-            )
+            existing = existing_by_id.get(api_name)
 
             if existing:
                 changed = False
@@ -3256,7 +3293,7 @@ def sync_steam_achievements(
                     existing.updated_at = _dt.datetime.utcnow()
                     updated += 1
             else:
-                db.add(Achievement(
+                new_row = Achievement(
                     user_id=user.id,
                     app_id=app_id_str,
                     game_name=game_name,
@@ -3265,7 +3302,9 @@ def sync_steam_achievements(
                     achievement_description=description or None,
                     unlocked=achieved,
                     unlock_time=unlock_time,
-                ))
+                )
+                db.add(new_row)
+                existing_by_id[api_name] = new_row
                 added += 1
 
         db.commit()
@@ -4033,11 +4072,11 @@ def get_app_friends_with_platforms(db, username: str) -> dict:
     try:
         from datetime import timedelta
         online_cutoff = datetime.utcnow() - timedelta(minutes=5)
+        names = [e['username'] for e in result.get('friends', [])]
+        by_name = {u.username: u for u in db.query(User).filter(User.username.in_(names)).all()} if names else {}
         enriched = []
         for entry in result.get('friends', []):
-            friend_user = db.query(User).filter(
-                User.username == entry['username']
-            ).first()
+            friend_user = by_name.get(entry['username'])
             if friend_user:
                 entry = dict(entry)
                 entry['steam_id'] = friend_user.steam_id or ''

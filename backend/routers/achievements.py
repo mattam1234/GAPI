@@ -232,30 +232,25 @@ def sync_achievements(body: SyncIn, username: str = Depends(require_login)):
         raise HTTPException(
             status_code=400, detail="Steam ID not configured for this account")
 
+    db2 = next(gapi_gui.database.get_db())
+    try:
+        cached_all = _cached_library(db2, username)
+    finally:
+        if db2:
+            db2.close()
+
     requested_app_ids = body.app_ids
     if not requested_app_ids:
-        db2 = next(gapi_gui.database.get_db())
-        try:
-            cached = _cached_library(db2, username)
-        finally:
-            if db2:
-                db2.close()
-        if not cached:
+        if not cached_all:
             raise HTTPException(
                 status_code=400,
                 detail="No games in library cache. Sync your library first.")
-        requested_app_ids = [str(g.get("app_id", "")) for g in (cached or [])
+        requested_app_ids = [str(g.get("app_id", "")) for g in (cached_all or [])
                              if g.get("app_id")]
 
     steam_client = gapi.SteamAPIClient(steam_api_key)
     synced, skipped, errors = [], [], []
 
-    db3 = next(gapi_gui.database.get_db())
-    try:
-        cached_all = _cached_library(db3, username)
-    finally:
-        if db3:
-            db3.close()
     name_map = {str(g.get("app_id", "")): g.get("name", g.get("app_id", ""))
                 for g in (cached_all or [])}
 

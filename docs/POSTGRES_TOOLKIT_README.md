@@ -135,7 +135,7 @@ If something doesn't work:
 
 4. **Test manually:**
    ```powershell
-   $env:PGPASSWORD = "gapi_password_secure"
+   $env:PGPASSWORD = "<your-gapi-password>"
    & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U gapi -d gapi_db
    ```
 
@@ -159,13 +159,13 @@ GAPI/
 
 ### .env Format
 ```dotenv
-DATABASE_URL=postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db
+DATABASE_URL=postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db
 ```
 
 ### config.json Format
 ```json
 {
-  "database_url": "postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db"
+  "database_url": "postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db"
 }
 ```
 

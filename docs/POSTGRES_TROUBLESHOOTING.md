@@ -70,7 +70,7 @@ FATAL:  Ident authentication failed for user "gapi"
    
    Should look like:
    ```
-   DATABASE_URL=postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db
+   DATABASE_URL=postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db
    ```
 
 2. **Re-run setup to confirm user and password:**
@@ -80,19 +80,19 @@ FATAL:  Ident authentication failed for user "gapi"
 
 3. **Manually reset the password:**
    ```powershell
-   $env:PGPASSWORD = "postgres_admin_password"
+   $env:PGPASSWORD = "<your-postgres-superuser-password>"
    & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U postgres -h localhost
    ```
    
    In psql shell:
    ```sql
-   ALTER USER gapi WITH PASSWORD 'gapi_password_secure';
+   ALTER USER gapi WITH PASSWORD '<your-gapi-password>';
    \q
    ```
    
    Then update `.env`:
    ```dotenv
-   DATABASE_URL=postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db
+   DATABASE_URL=postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db
    ```
 
 4. **Check PostgreSQL authentication method:**
@@ -155,7 +155,7 @@ FATAL: could not connect to server: No such file or directory
 6. **Verify connection string:**
    Should be: `localhost:5432` or `127.0.0.1:5432`
    
-   Not: `192.168.x.x` or domain names (unless configured)
+   Not: a LAN IP or domain name (unless configured)
 
 ---
 
@@ -175,7 +175,7 @@ FATAL:  database "gapi_db" does not exist
 
 1. **Check if database exists:**
    ```powershell
-   $env:PGPASSWORD = "postgres_admin_password"
+   $env:PGPASSWORD = "<your-postgres-superuser-password>"
    & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U postgres -c "\l"
    ```
    
@@ -214,7 +214,7 @@ FATAL:  role "gapi" does not exist
 
 1. **Check if user exists:**
    ```powershell
-   $env:PGPASSWORD = "postgres_admin_password"
+   $env:PGPASSWORD = "<your-postgres-superuser-password>"
    & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U postgres -c "\du"
    ```
 
@@ -225,7 +225,7 @@ FATAL:  role "gapi" does not exist
    
    Or manually:
    ```sql
-   CREATE USER gapi WITH PASSWORD 'gapi_password_secure';
+   CREATE USER gapi WITH PASSWORD '<your-gapi-password>';
    GRANT ALL PRIVILEGES ON DATABASE gapi_db TO gapi;
    ```
 
@@ -263,13 +263,13 @@ FATAL:  role "gapi" does not exist
    DATABASE_URL=sqlite:///gapi.db
    
    # Correct:
-   DATABASE_URL=postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db
+   DATABASE_URL=postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db
    ```
 
 3. **Also update config.json:**
    ```json
    {
-     "database_url": "postgresql://gapi:gapi_password_secure@localhost:5432/gapi_db"
+     "database_url": "postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db"
    }
    ```
 
@@ -345,7 +345,7 @@ ERROR: permission denied for schema public
 
 1. **Grant all privileges:**
    ```powershell
-   $env:PGPASSWORD = "postgres_admin_password"
+   $env:PGPASSWORD = "<your-postgres-superuser-password>"
    & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U postgres -d gapi_db
    ```
    
@@ -393,7 +393,7 @@ Run: python ../scripts/initialize_db.py
 
 3. **Verify database is correct:**
    ```powershell
-   $env:PGPASSWORD = "gapi_password_secure"
+   $env:PGPASSWORD = "<your-gapi-password>"
    & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U gapi -d gapi_db -c "\dt"
    ```
 
@@ -462,7 +462,7 @@ Get-NetTCPConnection | Select-String 5432
 
 ### Test Connectivity
 ```powershell
-$env:PGPASSWORD = "gapi_password_secure"
+$env:PGPASSWORD = "<your-gapi-password>"
 & "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U gapi -h localhost -d gapi_db -c "SELECT version();"
 ```
 

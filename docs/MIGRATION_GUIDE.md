@@ -81,7 +81,7 @@ All tests passed successfully:
 If you see "Database not available" errors:
 1. Check that PostgreSQL is running
 2. Verify your `DATABASE_URL` environment variable
-3. Default: `postgresql://gapi:gapi_password@localhost:5432/gapi_db`
+3. Default: `postgresql://gapi:<your-gapi-password>@localhost:5432/gapi_db`
 
 ### Migration Issues
 

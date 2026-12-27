@@ -50,6 +50,39 @@ class BackendFriendsTest(unittest.TestCase):
             resp = self.client.get('/api/friends')
         self.assertEqual(resp.status_code, 503)
 
+    def test_recently_played_fetched_in_parallel_and_cached(self):
+        import time as _time
+        from backend.routers import friends as friends_router
+        friends_router._RECENT_CACHE.clear()
+        calls = []
+
+        def slow_recent(fid, count=5):
+            calls.append(fid)
+            _time.sleep(0.05)  # simulated Steam latency
+            return [{'appid': int(fid), 'name': f'G{fid}'}]
+
+        steam = gapi.SteamAPIClient.__new__(gapi.SteamAPIClient)
+        ids = [str(i) for i in range(40)]
+        steam.get_friend_list = lambda sid: [{'steamid': i} for i in ids]
+        steam.get_player_summaries = lambda fids: []
+        steam.get_recently_played = slow_recent
+        picker = SimpleNamespace(steam_client=steam)
+        with patch.object(gapi_gui.user_manager, 'get_user_ids',
+                          return_value={'steam_id': '765'}), \
+             patch.object(gapi, 'is_placeholder_value', return_value=False), \
+             patch.object(gapi_gui, 'ensure_picker_initialized', return_value=picker):
+            start = _time.monotonic()
+            first = self.client.get('/api/friends').json()['friends']
+            elapsed = _time.monotonic() - start
+            second = self.client.get('/api/friends').json()['friends']
+        friends_router._RECENT_CACHE.clear()
+
+        self.assertLess(elapsed, 40 * 0.05 / 2)  # sequential would be >= 2.0 s
+        self.assertEqual(len(calls), 40)  # second request served from cache
+        by_id = {f['steamid']: f for f in first}
+        self.assertEqual(by_id['7']['recently_played'][0]['name'], 'G7')
+        self.assertEqual(first, second)
+
     def test_friends_list_sorted(self):
         steam = gapi.SteamAPIClient.__new__(gapi.SteamAPIClient)
         steam.get_friend_list = lambda sid: [{'steamid': '1'}, {'steamid': '2'}]

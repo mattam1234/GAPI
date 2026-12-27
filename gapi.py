@@ -247,6 +247,11 @@ class GamePlatformClient(ABC):
         pass
 
 
+# Achievement schemas are per game, not per user, and rarely change.
+_SCHEMA_CACHE: Dict[int, tuple] = {}  # app_id -> (fetched_at, schema)
+_SCHEMA_CACHE_TTL = 24 * 3600
+
+
 class SteamAPIClient(GamePlatformClient):
     """Client for interacting with Steam Web API"""
 
@@ -477,6 +482,10 @@ class SteamAPIClient(GamePlatformClient):
         except (ValueError, TypeError):
             return {}
 
+        cached = _SCHEMA_CACHE.get(app_id_int)
+        if cached and time.time() - cached[0] < _SCHEMA_CACHE_TTL:
+            return cached[1]
+
         url = f"{self.BASE_URL}/ISteamUserStats/GetSchemaForGame/v2/"
         params = {
             'key': self.api_key,
@@ -493,7 +502,7 @@ class SteamAPIClient(GamePlatformClient):
                     .get('availableGameStats', {})
                     .get('achievements', [])
             )
-            return {
+            schema = {
                 a['name']: {
                     'name': a.get('displayName', a['name']),
                     'description': a.get('description', ''),
@@ -503,6 +512,9 @@ class SteamAPIClient(GamePlatformClient):
                 for a in raw
                 if 'name' in a
             }
+            if schema:  # don't cache empty results; they may be transient
+                _SCHEMA_CACHE[app_id_int] = (time.time(), schema)
+            return schema
         except requests.RequestException as e:
             self._log.debug("get_schema_for_game failed for app %s: %s", app_id, e)
         return {}

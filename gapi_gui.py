@@ -204,6 +204,26 @@ def ensure_db_available() -> bool:
 
 app = Flask(__name__)
 
+
+# Static assets: url_for('static') appends ?v=<mtime>, and only those
+# versioned URLs get a long browser cache, so a deploy is picked up at once.
+@app.url_defaults
+def _version_static_urls(endpoint, values):
+    if endpoint == 'static' and 'filename' in values and 'v' not in values:
+        try:
+            values['v'] = int(os.path.getmtime(os.path.join(app.static_folder, values['filename'])))
+        except OSError:
+            pass
+
+
+def _static_max_age(filename):
+    if has_request_context() and request.args.get('v'):
+        return 31536000  # 1 year; the URL changes when the file does
+    return None
+
+
+app.get_send_file_max_age = _static_max_age
+
 # Load or generate a persistent secret key for session management
 # This ensures session cookies remain valid across app restarts
 def _get_or_create_secret_key():
@@ -1523,29 +1543,28 @@ def _collect_available_platforms(usernames: List[str]) -> List[str]:
 
     platforms = set()
 
-    users_by_name = {u.get('username'): u for u in user_manager.get_all_users()}
-    for username in usernames_set:
-        user = users_by_name.get(username)
-        if not user:
-            continue
-        if user.get('steam_id'):
-            platforms.add('steam')
-        if user.get('epic_id'):
-            platforms.add('epic')
-        if user.get('gog_id'):
-            platforms.add('gog')
-
     if DB_AVAILABLE and ensure_db_available():
         db = None
         try:
             db = database.SessionLocal()
-            for username in usernames_set:
-                if _library_service:
-                    cached_games = _library_service.get_cached(db, username)
-                else:
-                    cached_games = database.get_cached_library(db, username)
-                for game in cached_games or []:
-                    platform = str(game.get('platform', '')).strip().lower()
+            # Only the requested users' IDs and distinct library platforms;
+            # loading every user and whole libraries here ran on each page load.
+            User = database.User
+            users = db.query(User.id, User.steam_id, User.epic_id, User.gog_id).filter(
+                User.username.in_(usernames_set)).all()
+            for _, steam_id, epic_id, gog_id in users:
+                if steam_id:
+                    platforms.add('steam')
+                if epic_id:
+                    platforms.add('epic')
+                if gog_id:
+                    platforms.add('gog')
+            user_ids = [u[0] for u in users]
+            if user_ids:
+                Lib = database.GameLibraryCache
+                for (platform,) in db.query(Lib.platform).filter(
+                        Lib.user_id.in_(user_ids)).distinct().all():
+                    platform = str(platform or '').strip().lower()
                     if platform:
                         platforms.add(platform)
         except Exception as e:
