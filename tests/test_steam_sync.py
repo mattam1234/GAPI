@@ -107,8 +107,29 @@ class TestGetPlayerAchievements(unittest.TestCase):
 
 class TestGetSchemaForGame(unittest.TestCase):
 
+    def setUp(self):
+        gapi._SCHEMA_CACHE.clear()
+
     def _client(self):
         return gapi.SteamAPIClient('FAKE_KEY')
+
+    def test_schema_cached_across_clients_but_empty_not_cached(self):
+        payload = {'game': {'availableGameStats': {'achievements': [
+            {'name': 'ACH_1', 'displayName': 'First'}]}}}
+        ok = MagicMock(status_code=200)
+        ok.json.return_value = payload
+        first, second = self._client(), self._client()
+        with patch.object(first.session, 'get', return_value=ok) as get1:
+            self.assertIn('ACH_1', first.get_schema_for_game('620'))
+        with patch.object(second.session, 'get', return_value=ok) as get2:
+            self.assertIn('ACH_1', second.get_schema_for_game('620'))
+        self.assertEqual(get1.call_count + get2.call_count, 1)
+
+        empty = MagicMock(status_code=404)
+        with patch.object(first.session, 'get', return_value=empty) as get3:
+            first.get_schema_for_game('999')
+            first.get_schema_for_game('999')
+        self.assertEqual(get3.call_count, 2)
 
     def test_returns_empty_on_bad_app_id(self):
         self.assertEqual(self._client().get_schema_for_game('not_int'), {})

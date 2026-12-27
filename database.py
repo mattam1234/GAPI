@@ -3249,6 +3249,13 @@ def sync_steam_achievements(
         added = updated = 0
         import datetime as _dt
 
+        # One query for the game's existing rows instead of one per achievement.
+        existing_by_id = {}
+        for row in db.query(Achievement).filter(
+            Achievement.user_id == user.id, Achievement.app_id == app_id_str
+        ).all():
+            existing_by_id.setdefault(row.achievement_id, row)
+
         for ach in player_achievements:
             api_name = ach.get('apiname', '').strip()
             if not api_name:
@@ -3266,15 +3273,7 @@ def sync_steam_achievements(
             disp_name = meta.get('name', api_name)
             description = meta.get('description', '')
 
-            existing = (
-                db.query(Achievement)
-                .filter(
-                    Achievement.user_id == user.id,
-                    Achievement.app_id == app_id_str,
-                    Achievement.achievement_id == api_name,
-                )
-                .first()
-            )
+            existing = existing_by_id.get(api_name)
 
             if existing:
                 changed = False
@@ -3294,7 +3293,7 @@ def sync_steam_achievements(
                     existing.updated_at = _dt.datetime.utcnow()
                     updated += 1
             else:
-                db.add(Achievement(
+                new_row = Achievement(
                     user_id=user.id,
                     app_id=app_id_str,
                     game_name=game_name,
@@ -3303,7 +3302,9 @@ def sync_steam_achievements(
                     achievement_description=description or None,
                     unlocked=achieved,
                     unlock_time=unlock_time,
-                ))
+                )
+                db.add(new_row)
+                existing_by_id[api_name] = new_row
                 added += 1
 
         db.commit()
