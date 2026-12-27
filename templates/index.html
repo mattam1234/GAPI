@@ -24,13 +24,13 @@
     <!-- Enhanced UI Styles & Animations -->
     <link rel="stylesheet" href="{{ url_for('static', filename='enhanced_styles.css') }}">
     <!-- Real-time Client Module -->
-    <script src="{{ url_for('static', filename='realtime-client.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='realtime-client.js') }}"></script>
     <!-- Frontend Optimization Module -->
-    <script src="{{ url_for('static', filename='frontend-optimization.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='frontend-optimization.js') }}"></script>
     <!-- UX Enhancements (Toasts, Tooltips, Shortcuts, FAB, etc.) -->
-    <script src="{{ url_for('static', filename='ux_enhancements.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='ux_enhancements.js') }}"></script>
     <!-- Interactive Features (Charts, Search, Auto-save, Drag&Drop) -->
-    <script src="{{ url_for('static', filename='interactive_features.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='interactive_features.js') }}"></script>
 </head>
 <body>
     <!-- Site-wide Announcement Banner -->
@@ -3012,9 +3012,9 @@
         </main>
     </div>
 
-    <script src="{{ url_for('static', filename='main.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='main.js') }}"></script>
     <!-- Load Phase 9 scripts -->
-    <script src="{{ url_for('static', filename='phase9_admin_features.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='phase9_admin_features.js') }}"></script>
 
     <!-- PWA: Service worker registration -->
     <script>
