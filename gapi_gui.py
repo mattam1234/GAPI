@@ -204,6 +204,26 @@ def ensure_db_available() -> bool:
 
 app = Flask(__name__)
 
+
+# Static assets: url_for('static') appends ?v=<mtime>, and only those
+# versioned URLs get a long browser cache, so a deploy is picked up at once.
+@app.url_defaults
+def _version_static_urls(endpoint, values):
+    if endpoint == 'static' and 'filename' in values and 'v' not in values:
+        try:
+            values['v'] = int(os.path.getmtime(os.path.join(app.static_folder, values['filename'])))
+        except OSError:
+            pass
+
+
+def _static_max_age(filename):
+    if has_request_context() and request.args.get('v'):
+        return 31536000  # 1 year; the URL changes when the file does
+    return None
+
+
+app.get_send_file_max_age = _static_max_age
+
 # Load or generate a persistent secret key for session management
 # This ensures session cookies remain valid across app restarts
 def _get_or_create_secret_key():
