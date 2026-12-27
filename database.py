@@ -9,7 +9,7 @@ import json
 import hashlib
 from string import Template
 from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, Table, Float, UniqueConstraint, Index
-from sqlalchemy.orm import sessionmaker, relationship, declarative_base
+from sqlalchemy.orm import sessionmaker, relationship, declarative_base, selectinload
 from datetime import datetime, timedelta, timezone
 import logging
 from typing import Any, Dict, List, Optional
@@ -2277,7 +2277,10 @@ def get_chat_messages(db, room: str = 'general', limit: int = 50, since_id: int 
     if not db:
         return []
     try:
-        q = db.query(ChatMessage).filter(ChatMessage.room == room, ChatMessage.deleted_at.is_(None))
+        q = db.query(ChatMessage).options(
+            selectinload(ChatMessage.sender),
+            selectinload(ChatMessage.reply_to).selectinload(ChatMessage.sender),
+        ).filter(ChatMessage.room == room, ChatMessage.deleted_at.is_(None))
         if since_id:
             q = q.filter(ChatMessage.id > since_id)
         if before_id:
@@ -2286,6 +2289,16 @@ def get_chat_messages(db, room: str = 'general', limit: int = 50, since_id: int 
         # Reverse if we fetched older messages (they come in desc order)
         if before_id:
             msgs = list(reversed(msgs))
+        # One reactions query for the whole page instead of one per message.
+        reactions_by_msg = {}
+        if msgs:
+            reactions = db.query(ChatMessageReaction).options(
+                selectinload(ChatMessageReaction.user)
+            ).filter(
+                ChatMessageReaction.message_id.in_([m.id for m in msgs])
+            ).order_by(ChatMessageReaction.created_at.asc()).all()
+            for r in reactions:
+                reactions_by_msg.setdefault(r.message_id, []).append(r)
         result = []
         for m in msgs:
             item = {
@@ -2314,7 +2327,7 @@ def get_chat_messages(db, room: str = 'general', limit: int = 50, since_id: int 
                 item['reply_to_id'] = None
             
             # Get reactions for this message
-            item['reactions'] = get_message_reactions(db, m.id)
+            item['reactions'] = _group_reactions(reactions_by_msg.get(m.id, []))
             
             result.append(item)
         return result
@@ -2333,20 +2346,21 @@ def get_message_reactions(db, message_id: int) -> dict:
         reactions = db.query(ChatMessageReaction).filter(
             ChatMessageReaction.message_id == message_id
         ).order_by(ChatMessageReaction.created_at.asc()).all()
-        
-        grouped = {}
-        for r in reactions:
-            emoji = r.emoji
-            if emoji not in grouped:
-                grouped[emoji] = []
-            grouped[emoji].append({
-                'username': r.user.username if r.user else 'unknown',
-                'created_at': r.created_at.isoformat() if r.created_at else None,
-            })
-        return grouped
+        return _group_reactions(reactions)
     except Exception as e:
         logger.error(f"Error getting message reactions: {e}")
         return {}
+
+
+def _group_reactions(reactions) -> dict:
+    """Group ChatMessageReaction rows by emoji (input sorted by created_at)."""
+    grouped = {}
+    for r in reactions:
+        grouped.setdefault(r.emoji, []).append({
+            'username': r.user.username if r.user else 'unknown',
+            'created_at': r.created_at.isoformat() if r.created_at else None,
+        })
+    return grouped
 
 
 def add_message_reaction(db, message_id: int, username: str, emoji: str) -> bool:
