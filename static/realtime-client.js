@@ -99,11 +99,13 @@ class RealtimeClient {
      * Initialize polling connection
      */
     initPolling() {
+        // SSE onerror fires on every reconnect attempt; keep a single poller.
+        if (this.pollInterval) return;
         this.lastEventTime = new Date().toISOString();
         
-        // Poll for new events every 2 seconds
+        // Poll for new events every 2 seconds (skipped while the tab is hidden)
         this.pollInterval = setInterval(() => {
-            this.poll();
+            if (!document.hidden) this.poll();
         }, 2000);
         
         // Initial poll
