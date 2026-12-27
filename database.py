@@ -177,7 +177,7 @@ class FavoriteGame(Base):
     __tablename__ = "favorite_games"
 
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     app_id = Column(String(50), index=True)
     platform = Column(String(50), default='steam')
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -190,7 +190,7 @@ class IgnoredGame(Base):
     __tablename__ = "ignored_games"
     
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     app_id = Column(String(50), index=True)  # Steam app ID
     game_name = Column(String(500))
     reason = Column(String(500), nullable=True)  # e.g., "Already played", "Not interested"
@@ -219,6 +219,10 @@ class Achievement(Base):
     
     # Relationships
     user = relationship("User", back_populates="achievements")
+
+    __table_args__ = (
+        Index('ix_achievements_user_id_app_id', 'user_id', 'app_id'),
+    )
 
 
 class AchievementHunt(Base):
@@ -273,7 +277,7 @@ class ChallengeParticipant(Base):
 
     id = Column(Integer, primary_key=True)
     challenge_id = Column(Integer, ForeignKey("achievement_challenges.id"), index=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     unlocked_count = Column(Integer, default=0)
     completed = Column(Boolean, default=False)
     joined_at = Column(DateTime, default=datetime.utcnow)
@@ -289,7 +293,7 @@ class GameLibraryCache(Base):
     __tablename__ = "game_library_cache"
     
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     app_id = Column(String(50), index=True)
     game_name = Column(String(500))
     platform = Column(String(50))  # 'steam', 'epic', 'gog'
@@ -340,7 +344,7 @@ class UserFriendship(Base):
 
     id = Column(Integer, primary_key=True)
     requester_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    addressee_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    addressee_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     # status: 'pending' | 'accepted' | 'declined'
     status = Column(String(20), default='pending', nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -369,6 +373,10 @@ class Notification(Base):
 
     user = relationship("User", foreign_keys=[user_id])
 
+    __table_args__ = (
+        Index('ix_notifications_user_id_created_at', 'user_id', 'created_at'),
+    )
+
 
 class ChatMessage(Base):
     """In-app chat messages between users."""
@@ -389,6 +397,10 @@ class ChatMessage(Base):
     sender = relationship("User", foreign_keys=[sender_id])
     recipient = relationship("User", foreign_keys=[recipient_id])
     reply_to = relationship("ChatMessage", remote_side=[id], foreign_keys=[reply_to_id])
+
+    __table_args__ = (
+        Index('ix_chat_messages_room_created_at', 'room', 'created_at'),
+    )
 
 
 class ChatMessageReaction(Base):
