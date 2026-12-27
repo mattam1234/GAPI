@@ -87,7 +87,7 @@ class AuthGatingTest(unittest.TestCase):
     def test_public_settings_is_unauthenticated(self):
         # PUBLIC route: no cookie, but must NOT 401/403.
         svc = MagicMock()
-        svc.get.return_value = 'true'
+        svc.get_all.return_value = {'chat_enabled': 'true'}
         with patch.object(gapi_gui, '_app_settings_service', svc):
             resp = self.client.get('/api/admin/settings/public')
         self.assertEqual(resp.status_code, 200)
@@ -504,9 +504,9 @@ class SettingsTest(unittest.TestCase):
 
     def test_public_settings(self):
         svc = MagicMock()
-        svc.get.side_effect = lambda db, key, default: {
+        svc.get_all.return_value = {
             'announcement': 'News', 'chat_enabled': 'true',
-            'leaderboard_public': 'false', 'plugins_enabled': 'true'}[key]
+            'leaderboard_public': 'false', 'plugins_enabled': 'true'}
         with patch.object(gapi_gui, '_app_settings_service', svc), \
              patch.object(gapi_gui.database, 'get_db', return_value=iter([self.db])):
             resp = self.client.get('/api/admin/settings/public')  # no auth
@@ -516,6 +516,8 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(body['chat_enabled'])
         self.assertFalse(body['leaderboard_public'])
         self.assertEqual(resp.headers.get('cache-control'), 'no-store')
+        svc.get_all.assert_called_once()
+        svc.get.assert_not_called()
 
 
 # ───────────────────────────────────────────────────────────────────────────
