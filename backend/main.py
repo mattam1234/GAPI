@@ -14,6 +14,7 @@ from pathlib import Path
 from a2wsgi import WSGIMiddleware
 from fastapi import FastAPI
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import FileResponse
 from starlette.staticfiles import StaticFiles
 
@@ -59,6 +60,9 @@ def create_app() -> FastAPI:
         description="Game library management API (FastAPI modernization).",
         version="2.0.0",
     )
+    # Native routers bypass Flask-Compress; responses Flask already
+    # compressed carry Content-Encoding and are passed through untouched.
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     # --- Migrated domains (native FastAPI) -------------------------------
     # Registered BEFORE the Flask fallback mount so their paths take
