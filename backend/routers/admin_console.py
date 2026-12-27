@@ -263,16 +263,15 @@ def api_public_settings():
     g = gapi_gui
     db = next(g.database.get_db())
     try:
+        # One settings read per request (each get() re-reads the whole table).
         if g._app_settings_service:
-            announcement = g._app_settings_service.get(db, "announcement", "")
-            chat_enabled = g._app_settings_service.get(db, "chat_enabled", "true")
-            leaderboard_public = g._app_settings_service.get(db, "leaderboard_public", "true")
-            plugins_enabled = g._app_settings_service.get(db, "plugins_enabled", "true")
+            settings = g._app_settings_service.get_all(db)
         else:
-            announcement = g.database.get_app_setting(db, "announcement", "")
-            chat_enabled = g.database.get_app_setting(db, "chat_enabled", "true")
-            leaderboard_public = g.database.get_app_setting(db, "leaderboard_public", "true")
-            plugins_enabled = g.database.get_app_setting(db, "plugins_enabled", "true")
+            settings = g.database.get_app_settings(db)
+        announcement = settings.get("announcement", "")
+        chat_enabled = settings.get("chat_enabled", "true")
+        leaderboard_public = settings.get("leaderboard_public", "true")
+        plugins_enabled = settings.get("plugins_enabled", "true")
     finally:
         if db:
             db.close()

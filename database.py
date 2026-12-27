@@ -3028,11 +3028,13 @@ def get_app_friends(db, username: str) -> dict:
         rows = db.query(UserFriendship).filter(
             (UserFriendship.requester_id == user.id) | (UserFriendship.addressee_id == user.id)
         ).all()
+        other_ids = {r.addressee_id if r.requester_id == user.id else r.requester_id for r in rows}
+        others = {u.id: u for u in db.query(User).filter(User.id.in_(other_ids)).all()} if other_ids else {}
 
         for row in rows:
             is_requester = row.requester_id == user.id
             other_id = row.addressee_id if is_requester else row.requester_id
-            other = db.query(User).filter(User.id == other_id).first()
+            other = others.get(other_id)
             if not other:
                 continue
             entry = {
@@ -4067,11 +4069,11 @@ def get_app_friends_with_platforms(db, username: str) -> dict:
     try:
         from datetime import timedelta
         online_cutoff = datetime.utcnow() - timedelta(minutes=5)
+        names = [e['username'] for e in result.get('friends', [])]
+        by_name = {u.username: u for u in db.query(User).filter(User.username.in_(names)).all()} if names else {}
         enriched = []
         for entry in result.get('friends', []):
-            friend_user = db.query(User).filter(
-                User.username == entry['username']
-            ).first()
+            friend_user = by_name.get(entry['username'])
             if friend_user:
                 entry = dict(entry)
                 entry['steam_id'] = friend_user.steam_id or ''
