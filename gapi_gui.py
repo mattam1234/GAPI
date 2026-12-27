@@ -1523,29 +1523,28 @@ def _collect_available_platforms(usernames: List[str]) -> List[str]:
 
     platforms = set()
 
-    users_by_name = {u.get('username'): u for u in user_manager.get_all_users()}
-    for username in usernames_set:
-        user = users_by_name.get(username)
-        if not user:
-            continue
-        if user.get('steam_id'):
-            platforms.add('steam')
-        if user.get('epic_id'):
-            platforms.add('epic')
-        if user.get('gog_id'):
-            platforms.add('gog')
-
     if DB_AVAILABLE and ensure_db_available():
         db = None
         try:
             db = database.SessionLocal()
-            for username in usernames_set:
-                if _library_service:
-                    cached_games = _library_service.get_cached(db, username)
-                else:
-                    cached_games = database.get_cached_library(db, username)
-                for game in cached_games or []:
-                    platform = str(game.get('platform', '')).strip().lower()
+            # Only the requested users' IDs and distinct library platforms;
+            # loading every user and whole libraries here ran on each page load.
+            User = database.User
+            users = db.query(User.id, User.steam_id, User.epic_id, User.gog_id).filter(
+                User.username.in_(usernames_set)).all()
+            for _, steam_id, epic_id, gog_id in users:
+                if steam_id:
+                    platforms.add('steam')
+                if epic_id:
+                    platforms.add('epic')
+                if gog_id:
+                    platforms.add('gog')
+            user_ids = [u[0] for u in users]
+            if user_ids:
+                Lib = database.GameLibraryCache
+                for (platform,) in db.query(Lib.platform).filter(
+                        Lib.user_id.in_(user_ids)).distinct().all():
+                    platform = str(platform or '').strip().lower()
                     if platform:
                         platforms.add(platform)
         except Exception as e:

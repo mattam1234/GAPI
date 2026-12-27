@@ -2196,11 +2196,13 @@ def get_dm_conversations(db, username: str) -> list:
             .order_by(DirectMessage.created_at.desc())
             .all()
         )
+        other_ids = {m.recipient_id if m.sender_id == user.id else m.sender_id for m in rows}
+        others = {u.id: u for u in db.query(User).filter(User.id.in_(other_ids)).all()} if other_ids else {}
         seen: dict = {}
         for m in rows:
             other_id = m.recipient_id if m.sender_id == user.id else m.sender_id
             if other_id not in seen:
-                other_user = db.query(User).filter(User.id == other_id).first()
+                other_user = others.get(other_id)
                 seen[other_id] = {
                     'username': other_user.username if other_user else str(other_id),
                     'last_message': m.message[:80],
