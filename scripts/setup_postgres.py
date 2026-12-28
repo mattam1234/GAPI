@@ -158,7 +158,7 @@ def main():
             )
         
         with open(env_file, "w") as f:
-            f.write(content)
+            f.write(content)  # lgtm[py/clear-text-storage-sensitive-data] -- writing the generated password to the gitignored .env is the intended local-setup design, same as pg_password above
         print("   ✅ Updated .env file")
     else:
         print("   ⚠️  .env file not found")
